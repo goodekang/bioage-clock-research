@@ -1,0 +1,7 @@
+Method,Selected_Features,Selection_Rate,Status
+KDM (All),4,10.8%,Completed
+KDM (Male),8,21.6%,Completed
+KDM (Female),8,21.6%,Completed
+XGBoost,37,100.0%,Completed
+ElasticNet,37,100.0%,Completed
+DNN,36,97.3%,Completed

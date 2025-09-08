@@ -1,0 +1,75 @@
+# 深度神经网络(DNN)模型配置
+
+model_name: "Deep Neural Network Biological Age"
+model_type: "deep_learning"
+
+# 网络架构
+architecture:
+  input_features: 26               # 所有变量纳入分析
+  hidden_layers: [128, 64, 32]    # 3-5层隐藏层
+  output_layer: 1                 # 生物年龄预测
+  activation: "relu"              # 激活函数
+  
+# 正则化
+regularization:
+  dropout_rate: 0.3               # Dropout技术防止过拟合
+  l1_reg: 0.001                   # L1正则化
+  l2_reg: 0.001                   # L2正则化
+  batch_normalization: true       # 批标准化
+
+# 训练参数
+training:
+  batch_size: 32
+  epochs: 100
+  learning_rate: 0.001
+  optimizer: "adam"
+  early_stopping:
+    patience: 10
+    monitor: "val_loss"
+    
+# 特征重要性分析
+feature_importance:
+  method: "permutation"            # 排列特征重要性(PFI)
+  n_repeats: 10                   # 重复次数
+  scoring: "r2"                   # 评分方法
+  
+# DNN变体配置
+variants:
+  basic_dnn:
+    description: "基础DNN模型"
+    feature_selection: false       # 未进行特征筛选
+    all_features: true             # 使用所有26个变量
+    
+  advanced_dnn:
+    description: "改进DNN模型" 
+    feature_selection:
+      method: "random_forest"      # 随机森林特征重要性
+      n_rf_models: 320            # 训练320个RF模型
+      importance_ranking: true     # 特征重要性排序
+      pfi_analysis: true          # PFI分析
+    
+  stacking_21_dnns:
+    description: "21个DNN集成模型"
+    n_base_models: 21             # 21个基础DNN
+    stacking_method: "elasticnet" # ElasticNet作为元学习器
+    feature_importance:
+      method: "PFI"               # 置换特征重要性
+      threshold: "top_n"          # 基于排序选择top N特征
+
+# 模型集成
+ensemble:
+  enabled: true
+  methods: ["voting", "stacking", "blending"]
+  base_model_weights: "performance_based"
+
+# 验证配置
+validation:
+  train_test_split: 0.8
+  validation_split: 0.2
+  cross_validation: 5
+  
+# 可解释性
+interpretability:
+  shap_analysis: true
+  feature_interaction: true
+  model_inspection: true

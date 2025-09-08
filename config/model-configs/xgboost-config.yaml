@@ -1,0 +1,50 @@
+# XGBoost模型配置
+
+model_name: "XGBoost Biological Age"
+model_type: "gradient_boosting"
+
+# 不同XGBoost变体配置
+variants:
+  ensemble_xgboost:
+    feature_selection:
+      pearson_threshold: 0.05      # Pearson相关性 p > 0.05剔除
+      missing_rate_threshold: 0.30  # 缺失率 > 30%排除
+    algorithms:
+      - "XGBoost"
+      - "CatBoost" 
+      - "LightGBM"
+      - "GBDT"
+      - "ExtraTrees"
+      - "GAM"
+      
+  stacking_ensemble:
+    feature_selection:
+      missing_threshold: 0.30       # 缺失值 > 30%排除  
+      spearman_p_threshold: 0.05    # Spearman相关性 p ≤ 0.05保留
+    base_models:
+      - "XGBoost"
+      - "LightGBM"
+      - "CatBoost"
+      - "ExtraTrees"
+      - "GBDT"
+      
+  xgboost_elasticnet:
+    feature_selection:
+      lasso_lambda: 0.00072        # LASSO回归参数
+      pearson_p_threshold: 0.05    # 皮尔逊相关性 p < 0.05
+    preprocessing:
+      - "LASSO初筛"
+      - "皮尔逊相关性过滤"
+
+# 超参数调优
+hyperparameters:
+  n_estimators: [100, 200, 500]
+  max_depth: [3, 6, 10]
+  learning_rate: [0.01, 0.1, 0.2]
+  subsample: [0.8, 0.9, 1.0]
+
+# 验证策略
+validation:
+  cv_folds: 5
+  test_size: 0.2
+  random_state: 42

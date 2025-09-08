@@ -1,0 +1,51 @@
+# ElasticNet模型配置
+
+model_name: "Elastic Net Regression"
+model_type: "regularized_regression"
+
+# 正则化参数
+regularization:
+  alpha_range: [0.1, 1.0, 10.0]     # L1/L2混合比例
+  lambda_range: [0.001, 0.01, 0.1]  # 正则化强度
+  
+# 特征选择策略
+feature_selection:
+  method: "embedded"                 # 内置特征选择
+  l1_regularization: true           # L1正则化启用特征压缩
+  l2_regularization: true           # L2正则化控制过拟合
+  
+# 稳定性选择（ElasticNet Cox变体）
+stability_selection:
+  enabled: true
+  n_bootstrap: 100                  # 100次bootstrap采样
+  subsample_ratio: 0.5              # 50%训练数据子样本
+  selection_threshold: 0.8          # 选择比例 > 80%
+
+# 交叉验证
+cross_validation:
+  method: "k_fold"
+  k_folds: 10                       # 10折交叉验证
+  scoring: ["r2", "neg_mean_absolute_error"]
+
+# 应用变体
+variants:
+  basic_elasticnet:
+    description: "基础弹性网络回归"
+    regularization_mixing: "automatic"
+    
+  elasticnet_cox:
+    description: "ElasticNet Cox比例风险模型"
+    survival_analysis: true
+    stability_selection: true
+    
+  ensemble_elasticnet:
+    description: "集成ElasticNet"
+    base_models: ["SVM", "ElasticNet", "GaussianProcess"]
+    feature_importance_threshold: 5   # 特征重要性 ≥ 5
+
+# 优化目标
+optimization:
+  primary_metric: "r2"
+  secondary_metrics: ["mae", "correlation"]
+  early_stopping: true
+  max_iterations: 1000

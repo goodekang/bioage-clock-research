@@ -1,0 +1,17 @@
+Aging_Indicator,Quartile,N,Mean_Age,Deaths_N,Mortality_Rate_%,Mortality_Risk_%,Mortality_per_1000_Person_Years,Disease_Burden_%,Relative_Risk_vs_Q1
+Chronological Age,Q1,8525,32.1,251,2.94%,2.80%,2.9,47.9%,Reference
+Chronological Age,Q2,7949,42.6,303,3.81%,3.75%,3.8,48.7%,1.30
+Chronological Age,Q3,7895,49.9,371,4.70%,4.55%,4.7,53.2%,1.60
+Chronological Age,Q4,7980,60.2,457,5.73%,5.66%,5.7,59.3%,1.95
+Predicted Age,Q1,8088,32.6,229,2.83%,2.68%,2.8,47.2%,Reference
+Predicted Age,Q2,8087,42.4,307,3.80%,3.72%,3.8,48.9%,1.34
+Predicted Age,Q3,8087,49.4,356,4.40%,4.53%,4.4,52.7%,1.55
+Predicted Age,Q4,8087,59.4,490,6.06%,5.73%,6.1,60.0%,2.14
+Aging Acceleration,Q1,8088,52.7,340,4.20%,4.45%,4.2,47.8%,Reference
+Aging Acceleration,Q2,8087,48.8,412,5.09%,4.56%,5.1,55.9%,1.21
+Aging Acceleration,Q3,8087,42.9,335,4.14%,3.98%,4.1,56.0%,0.99
+Aging Acceleration,Q4,8087,39.5,295,3.65%,3.68%,3.6,49.1%,0.87
+Aging Rate,Q1,8088,51.7,327,4.04%,4.32%,4.0,47.1%,Reference
+Aging Rate,Q2,8087,49.9,425,5.26%,4.69%,5.3,56.7%,1.30
+Aging Rate,Q3,8087,44.1,344,4.25%,4.12%,4.3,56.6%,1.05
+Aging Rate,Q4,8087,38.3,286,3.54%,3.54%,3.5,48.5%,0.88

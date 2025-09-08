@@ -1,0 +1,13 @@
+Metric,Value
+Total_Samples,9693.0
+Total_Features,34.0
+Complete_Cases,3523.0
+Age_Available,9693.0
+Sex_Available,9693.0
+Min_Age,18.0
+Max_Age,80.0
+Mean_Age,49.59197358918807
+Male_Count,4718.0
+Female_Count,4975.0
+Target_Features_Available,19.0
+Coverage_Rate,95.0

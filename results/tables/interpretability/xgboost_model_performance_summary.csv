@@ -1,0 +1,4 @@
+Group,Sample_Size,Train_R2,Test_R2,Train_r,Test_r
+All,6470,0.852,0.819,0.923,0.905
+Male,4206,0.852,0.819,0.923,0.905
+Female,2264,0.874,0.84,0.935,0.917

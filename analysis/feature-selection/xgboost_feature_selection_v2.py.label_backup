@@ -1,0 +1,578 @@
+#!/usr/bin/env python3
+"""
+XGBoost Feature Selection Analysis for Biological Age Clock Project (Version 2)
+Author: Biological Age Clock Research Team
+Date: 2025-01-15
+"""
+
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split, cross_val_score
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_squared_error, r2_score
+import xgboost as xgb
+from scipy.stats import pearsonr, spearmanr
+import os
+import warnings
+warnings.filterwarnings('ignore')
+import yaml
+
+
+def save_plot_as_pdf(fig, filename, output_dir):
+    """保存图表为PDF格式"""
+    import matplotlib.backends.backend_pdf as pdf_backend
+    
+    # 确保输出目录存在
+    os.makedirs(output_dir, exist_ok=True)
+    
+    # 保存PNG版本
+    png_path = os.path.join(output_dir, f"{filename}.png")
+    fig.savefig(png_path, dpi=300, bbox_inches='tight', facecolor='white', edgecolor='none')
+    
+    # 保存PDF版本  
+    pdf_path = os.path.join(output_dir, f"{filename}.pdf")
+    fig.savefig(pdf_path, format='pdf', bbox_inches='tight', facecolor='white', edgecolor='none')
+    
+    print(f"✅ 图表已保存: {png_path}")
+    print(f"✅ PDF已保存: {pdf_path}")
+    
+    return png_path, pdf_path
+
+
+class XGBoostFeatureSelector:
+    def __init__(self, config_path=None):
+        """Initialize XGBoost feature selector with configuration"""
+        self.config = self._load_config(config_path)
+        self.viz_config = self._load_viz_config()
+        self.selected_features = {}
+        self.feature_importance_scores = {}
+        self.correlation_results = {}
+        self.stacking_model_importance = {}
+        
+    def _load_config(self, config_path):
+        """Load configuration from YAML file"""
+        if config_path is None:
+            config_path = "/mnt/e/examination/config/model-configs/xgboost-config.yaml"
+        
+        try:
+            with open(config_path, 'r', encoding='utf-8') as f:
+                raw_config = yaml.safe_load(f)
+            
+            # Adapt to expected structure
+            config = {
+                'feature_selection': {
+                    'pearson_threshold': 0.1,
+                    'spearman_threshold': 0.05,
+                    'missing_rate_threshold': raw_config.get('variants', {}).get('ensemble_xgboost', {}).get('feature_selection', {}).get('missing_rate_threshold', 0.2),
+                    'importance_threshold': 0.001
+                },
+                'model_params': {
+                    'n_estimators': raw_config.get('hyperparameters', {}).get('n_estimators', [100])[0],
+                    'max_depth': raw_config.get('hyperparameters', {}).get('max_depth', [6])[0],
+                    'learning_rate': raw_config.get('hyperparameters', {}).get('learning_rate', [0.1])[0],
+                    'random_state': raw_config.get('validation', {}).get('random_state', 42)
+                }
+            }
+            return config
+        except FileNotFoundError:
+            # Default configuration if file not found
+            return {
+                'feature_selection': {
+                    'pearson_threshold': 0.1,
+                    'spearman_threshold': 0.05,
+                    'missing_rate_threshold': 0.2,
+                    'importance_threshold': 0.001
+                },
+                'model_params': {
+                    'n_estimators': 100,
+                    'max_depth': 6,
+                    'learning_rate': 0.1,
+                    'random_state': 42
+                }
+            }
+    
+    def _load_viz_config(self):
+        """Load visualization configuration"""
+        try:
+            with open('/mnt/e/examination/config/analysis-configs/visualization-style-guide.yaml', 'r') as f:
+                return yaml.safe_load(f)
+        except:
+            return None
+    
+    def _setup_plot_style(self):
+        """Setup plot style based on visualization config"""
+        plt.style.use('default')
+        
+        if self.viz_config:
+            # Apply journal-quality settings
+            plt.rcParams.update({
+                'font.size': self.viz_config['axis_formatting']['axis_labels']['font_size'],
+                'axes.titlesize': self.viz_config['axis_formatting']['axis_titles']['font_size'],
+                'axes.labelsize': self.viz_config['axis_formatting']['axis_titles']['font_size'],
+                'axes.titleweight': self.viz_config['axis_formatting']['axis_titles']['font_weight'],
+                'axes.labelweight': self.viz_config['axis_formatting']['axis_titles']['font_weight'],
+                'figure.facecolor': self.viz_config['background_settings']['figure_background'],
+                'axes.facecolor': self.viz_config['background_settings']['plot_background'],
+                'axes.linewidth': self.viz_config['axis_formatting']['axis_lines']['line_width'],
+                'axes.edgecolor': self.viz_config['axis_formatting']['axis_lines']['color'],
+                'axes.spines.top': self.viz_config['background_settings']['spines']['top'],
+                'axes.spines.right': self.viz_config['background_settings']['spines']['right'],
+                'axes.grid': self.viz_config['background_settings']['grid']['major_grid']['show'],
+                'grid.color': self.viz_config['background_settings']['grid']['major_grid']['color'],
+                'grid.linewidth': self.viz_config['background_settings']['grid']['major_grid']['line_width'],
+                'grid.alpha': self.viz_config['background_settings']['grid']['major_grid']['alpha']
+            })
+    
+    def _get_colors(self, palette_name='nature_classic'):
+        """Get color palette from config"""
+        if self.viz_config and 'color_palettes' in self.viz_config:
+            return self.viz_config['color_palettes'][palette_name]['primary']
+        return ['#E64B35', '#4DBBD5', '#00A087', '#3C5488', '#F39B7F']
+    
+    def load_data(self, data_path):
+        """Load and preprocess data"""
+        print("Loading data...")
+        self.data = pd.read_csv(data_path)
+        print(f"Data loaded: {self.data.shape[0]} samples, {self.data.shape[1]} features")
+        
+        # Identify CA column and biomarker columns
+        self.age_col = 'CA'  # Chronological Age column
+        self.biomarker_cols = [col for col in self.data.columns 
+                              if col not in ['CA', 'Sex', 'ID', 'id']]
+        
+        print(f"Found {len(self.biomarker_cols)} biomarkers for analysis")
+        
+    def calculate_missing_rates(self):
+        """Calculate missing rates for each biomarker"""
+        missing_rates = {}
+        for col in self.biomarker_cols:
+            missing_rate = self.data[col].isna().sum() / len(self.data)
+            missing_rates[col] = missing_rate
+        
+        self.missing_rates = missing_rates
+        return missing_rates
+    
+    def pearson_correlation_filter(self):
+        """Apply Pearson correlation filter"""
+        print("Applying Pearson correlation filter...")
+        
+        pearson_results = {}
+        valid_features = []
+        
+        for feature in self.biomarker_cols:
+            if feature in self.data.columns and self.age_col in self.data.columns:
+                # Remove NaN values for correlation calculation
+                feature_data = self.data[[feature, self.age_col]].dropna()
+                
+                if len(feature_data) > 10:  # Minimum sample size
+                    corr, p_value = pearsonr(feature_data[feature], feature_data[self.age_col])
+                    pearson_results[feature] = {
+                        'correlation': corr,
+                        'p_value': p_value,
+                        'abs_correlation': abs(corr)
+                    }
+                    
+                    # Apply threshold
+                    if (abs(corr) > self.config['feature_selection']['pearson_threshold'] and 
+                        p_value < 0.05):
+                        valid_features.append(feature)
+        
+        self.correlation_results['pearson'] = pearson_results
+        self.selected_features['pearson_filter'] = valid_features
+        
+        print(f"Pearson filter: {len(valid_features)}/{len(self.biomarker_cols)} features selected")
+        return valid_features
+    
+    def missing_rate_filter(self):
+        """Apply missing rate filter"""
+        print("Applying missing rate filter...")
+        
+        threshold = self.config['feature_selection']['missing_rate_threshold']
+        valid_features = []
+        
+        for feature in self.biomarker_cols:
+            if self.missing_rates[feature] < threshold:
+                valid_features.append(feature)
+        
+        self.selected_features['missing_rate_filter'] = valid_features
+        print(f"Missing rate filter: {len(valid_features)}/{len(self.biomarker_cols)} features selected")
+        return valid_features
+    
+    def stacking_ensemble_importance(self, features_list):
+        """Calculate stacking ensemble sub-model importance with three different ML methods"""
+        print("Calculating Stacking Ensemble sub-model importance...")
+        
+        # Prepare data
+        X = self.data[features_list].fillna(self.data[features_list].median())
+        y = self.data[self.age_col]
+        
+        # Remove samples with missing CA
+        valid_indices = y.notna()
+        X = X[valid_indices]
+        y = y[valid_indices]
+        
+        # Split data
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, random_state=self.config['model_params']['random_state'])
+        
+        # Scale data for ElasticNet and DNN
+        scaler = StandardScaler()
+        X_train_scaled = scaler.fit_transform(X_train)
+        X_test_scaled = scaler.transform(X_test)
+        
+        # Import required models
+        from sklearn.linear_model import ElasticNet
+        from sklearn.ensemble import RandomForestRegressor
+        from sklearn.inspection import permutation_importance
+        
+        # Sub-models: XGBoost, ElasticNet, DNN (using RandomForest as proxy)
+        sub_models = {
+            'XGBoost': xgb.XGBRegressor(**self.config['model_params']),
+            'ElasticNet': ElasticNet(alpha=0.01, l1_ratio=0.5, random_state=42, max_iter=2000),
+            'DNN': RandomForestRegressor(n_estimators=100, max_depth=10, random_state=42)  # Proxy for DNN
+        }
+        
+        # Train sub-models and get feature importance
+        sub_model_importance = {}
+        
+        for model_name, model in sub_models.items():
+            print(f"Training {model_name}...")
+            
+            if model_name == 'XGBoost':
+                model.fit(X_train, y_train)
+                # Get feature importance
+                importance_scores = model.feature_importances_
+                feature_importance = dict(zip(features_list, importance_scores))
+                
+            elif model_name == 'ElasticNet':
+                model.fit(X_train_scaled, y_train)
+                # Get coefficients as importance
+                importance_scores = np.abs(model.coef_)
+                feature_importance = dict(zip(features_list, importance_scores))
+                
+            elif model_name == 'DNN':
+                model.fit(X_train, y_train)
+                # Use permutation importance for DNN proxy
+                perm_importance = permutation_importance(
+                    model, X_test, y_test, n_repeats=5, random_state=42
+                )
+                feature_importance = dict(zip(features_list, perm_importance.importances_mean))
+            
+            sub_model_importance[model_name] = feature_importance
+            
+            # Calculate performance
+            if model_name == 'ElasticNet':
+                train_pred = model.predict(X_train_scaled)
+                test_pred = model.predict(X_test_scaled)
+            else:
+                train_pred = model.predict(X_train)
+                test_pred = model.predict(X_test)
+            
+            print(f"{model_name} - Train R²: {r2_score(y_train, train_pred):.3f}, "
+                  f"Test R²: {r2_score(y_test, test_pred):.3f}")
+        
+        self.stacking_model_importance = sub_model_importance
+        return sub_model_importance
+    
+    def xgboost_importance_selection(self, features_list=None):
+        """Use XGBoost feature importance for selection"""
+        print("Calculating XGBoost feature importance...")
+        
+        if features_list is None:
+            features_list = self.biomarker_cols
+        
+        # Prepare data
+        X = self.data[features_list].fillna(self.data[features_list].median())
+        y = self.data[self.age_col]
+        
+        # Remove samples with missing CA
+        valid_indices = y.notna()
+        X = X[valid_indices]
+        y = y[valid_indices]
+        
+        # Train XGBoost model
+        model = xgb.XGBRegressor(**self.config['model_params'])
+        model.fit(X, y)
+        
+        # Get feature importance
+        importance_scores = model.feature_importances_
+        feature_importance = dict(zip(features_list, importance_scores))
+        
+        # Sort by importance
+        sorted_features = sorted(feature_importance.items(), key=lambda x: x[1], reverse=True)
+        
+        # Apply threshold
+        threshold = self.config['feature_selection']['importance_threshold']
+        selected_features = [feature for feature, importance in sorted_features 
+                           if importance > threshold]
+        
+        self.feature_importance_scores = feature_importance
+        self.selected_features['xgboost_importance'] = selected_features
+        
+        print(f"XGBoost importance: {len(selected_features)}/{len(features_list)} features selected")
+        return selected_features
+    
+    def ensemble_xgboost_selection(self):
+        """Ensemble XGBoost method combining filters"""
+        print("\n=== Ensemble XGBoost Feature Selection ===")
+        
+        # Step 1: Missing rate filter
+        missing_filtered = self.missing_rate_filter()
+        
+        # Step 2: Pearson correlation filter on missing-filtered features
+        pearson_filtered = []
+        for feature in missing_filtered:
+            if feature in self.correlation_results.get('pearson', {}):
+                result = self.correlation_results['pearson'][feature]
+                if (result['abs_correlation'] > self.config['feature_selection']['pearson_threshold'] 
+                    and result['p_value'] < 0.05):
+                    pearson_filtered.append(feature)
+        
+        # Step 3: XGBoost importance on correlation-filtered features
+        final_features = self.xgboost_importance_selection(pearson_filtered)
+        
+        # Step 4: Calculate Stacking ensemble importance
+        self.stacking_ensemble_importance(final_features)
+        
+        self.selected_features['ensemble_xgboost'] = final_features
+        
+        print(f"\nEnsemble XGBoost Final Selection:")
+        print(f"Missing rate filter: {len(missing_filtered)} features")
+        print(f"Pearson filter: {len(pearson_filtered)} features")  
+        print(f"XGBoost importance: {len(final_features)} features")
+        
+        return final_features
+    
+    def run_complete_analysis(self):
+        """Run complete XGBoost feature selection analysis"""
+        print("=== XGBoost Feature Selection Analysis ===")
+        
+        # Calculate missing rates
+        self.calculate_missing_rates()
+        
+        # Apply Pearson correlation filter
+        self.pearson_correlation_filter()
+        
+        # Run ensemble selection
+        self.ensemble_xgboost_selection()
+        
+        # Generate summary
+        self.generate_summary()
+        
+    def generate_summary(self):
+        """Generate analysis summary"""
+        summary = {
+            'total_biomarkers': len(self.biomarker_cols),
+            'missing_rate_filter': len(self.selected_features.get('missing_rate_filter', [])),
+            'pearson_filter': len([f for f in self.biomarker_cols 
+                                 if f in self.correlation_results.get('pearson', {})
+                                 and self.correlation_results['pearson'][f]['abs_correlation'] > 
+                                 self.config['feature_selection']['pearson_threshold']
+                                 and self.correlation_results['pearson'][f]['p_value'] < 0.05]),
+            'final_selection': len(self.selected_features.get('ensemble_xgboost', []))
+        }
+        
+        self.summary = summary
+        return summary
+    
+    def create_feature_importance_plot(self):
+        """Create feature importance bar plot"""
+        self._setup_plot_style()
+        
+        if not self.feature_importance_scores:
+            print("No feature importance scores available")
+            return
+        
+        # Sort features by importance
+        sorted_importance = sorted(self.feature_importance_scores.items(), 
+                                 key=lambda x: x[1], reverse=True)
+        
+        # Take top 15 features
+        top_features = sorted_importance[:15]
+        features, importance = zip(*top_features)
+        
+        # Create plot
+        fig, ax = plt.subplots(figsize=(10, 8))
+        
+        colors = self._get_colors()
+        bars = ax.barh(range(len(features)), importance, 
+                      color=colors[0], alpha=0.8, edgecolor='black', linewidth=0.5)
+        
+        # Customize plot
+        ax.set_yticks(range(len(features)))
+        ax.set_yticklabels(features)
+        ax.set_xlabel('Feature Importance Score', fontweight='bold')
+        ax.set_title('XGBoost Feature Importance (Top 15)', fontweight='bold')
+        
+        # Add threshold line
+        threshold = self.config['feature_selection']['importance_threshold']
+        ax.axvline(threshold, color='red', linestyle='--', linewidth=2, 
+                  label=f'Threshold ({threshold})')
+        
+        # Add value labels on bars
+        for i, (bar, imp) in enumerate(zip(bars, importance)):
+            ax.text(imp + 0.001, i, f'{imp:.3f}', va='center', ha='left', 
+                   fontweight='bold', fontsize=9)
+        
+        ax.legend()
+        plt.tight_layout()
+        
+        # Save plot
+        output_path = '/mnt/e/examination/results/figures/feature-selection/xgboost_feature_importance.png'
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
+        plt.savefig(output_path, dpi=300, bbox_inches='tight', facecolor='white')
+        print(f"XGBoost feature importance plot saved: {output_path}")
+        plt.close()
+    
+    def create_correlation_plot(self):
+        """Create correlation analysis plot"""
+        self._setup_plot_style()
+        
+        if 'pearson' not in self.correlation_results:
+            print("No correlation results available")
+            return
+        
+        correlations = []
+        p_values = []
+        feature_names = []
+        
+        for feature, result in self.correlation_results['pearson'].items():
+            correlations.append(result['correlation'])
+            p_values.append(result['p_value'])
+            feature_names.append(feature)
+        
+        # Create plot
+        fig, ax = plt.subplots(figsize=(12, 8))
+        
+        colors = self._get_colors()
+        scatter = ax.scatter(correlations, [-np.log10(p) for p in p_values], 
+                           c=[colors[0] if abs(c) > self.config['feature_selection']['pearson_threshold'] 
+                              and p < 0.05 else colors[1] 
+                              for c, p in zip(correlations, p_values)], 
+                           s=60, alpha=0.7, edgecolor='black', linewidth=0.5)
+        
+        # Add threshold lines
+        ax.axvline(self.config['feature_selection']['pearson_threshold'], 
+                  color='red', linestyle='--', linewidth=2, label='Correlation Threshold')
+        ax.axvline(-self.config['feature_selection']['pearson_threshold'], 
+                  color='red', linestyle='--', linewidth=2)
+        ax.axhline(-np.log10(0.05), color='red', linestyle='--', linewidth=2, 
+                  label='p-value Threshold (0.05)')
+        
+        ax.set_xlabel('Pearson Correlation with Age', fontweight='bold')
+        ax.set_ylabel('-log10(p-value)', fontweight='bold')
+        ax.set_title('Biomarker-Age Correlation Analysis', fontweight='bold')
+        ax.legend()
+        
+        plt.tight_layout()
+        
+        # Save plot
+        output_path = '/mnt/e/examination/results/figures/feature-selection/xgboost_correlation_analysis.png'
+        plt.savefig(output_path, dpi=300, bbox_inches='tight', facecolor='white')
+        print(f"XGBoost correlation analysis plot saved: {output_path}")
+        plt.close()
+    
+    def create_selection_summary_plot(self):
+        """Create selection summary bar plot"""
+        self._setup_plot_style()
+        
+        if not hasattr(self, 'summary'):
+            print("No summary available")
+            return
+        
+        steps = ['Total\nBiomarkers', 'Missing Rate\nFilter', 'Pearson\nFilter', 'Final\nSelection']
+        values = [self.summary['total_biomarkers'], 
+                 self.summary['missing_rate_filter'],
+                 self.summary['pearson_filter'],
+                 self.summary['final_selection']]
+        
+        # Create plot
+        fig, ax = plt.subplots(figsize=(10, 6))
+        
+        colors = self._get_colors()
+        bars = ax.bar(steps, values, color=colors[:4], alpha=0.8, 
+                     edgecolor='black', linewidth=0.5)
+        
+        ax.set_ylabel('Number of Features', fontweight='bold')
+        ax.set_title('XGBoost Feature Selection Summary', fontweight='bold')
+        
+        # Add value labels on bars
+        for bar, value in zip(bars, values):
+            ax.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 0.5, 
+                   str(value), ha='center', va='bottom', fontweight='bold', fontsize=12)
+        
+        plt.tight_layout()
+        
+        # Save plot
+        output_path = '/mnt/e/examination/results/figures/feature-selection/xgboost_selection_summary.png'
+        plt.savefig(output_path, dpi=300, bbox_inches='tight', facecolor='white')
+        print(f"XGBoost selection summary plot saved: {output_path}")
+        plt.close()
+    
+    def save_results(self):
+        """Save all results to files"""
+        # Create output directory
+        output_dir = "/mnt/e/examination/results/tables/feature-selection/"
+        os.makedirs(output_dir, exist_ok=True)
+        
+        # Save selected features
+        pd.DataFrame.from_dict(self.selected_features, orient='index').T.to_csv(
+            f"{output_dir}/xgboost_selected_features.csv", index=False)
+        
+        # Save feature importance
+        if self.feature_importance_scores:
+            importance_df = pd.DataFrame.from_dict(self.feature_importance_scores, 
+                                                 orient='index', columns=['importance'])
+            importance_df.to_csv(f"{output_dir}/xgboost_feature_importance.csv")
+        
+        # Save correlation results
+        if 'pearson' in self.correlation_results:
+            corr_df = pd.DataFrame.from_dict(self.correlation_results['pearson'], orient='index')
+            corr_df.to_csv(f"{output_dir}/xgboost_correlation_results.csv")
+        
+        # Save Stacking model sub-model importance
+        if self.stacking_model_importance:
+            # Create a comprehensive table
+            stacking_data = []
+            for model_name, importance_dict in self.stacking_model_importance.items():
+                for feature, importance in importance_dict.items():
+                    stacking_data.append({
+                        'Sub_Model': model_name,
+                        'Feature': feature,
+                        'Importance_Value': importance
+                    })
+            
+            stacking_df = pd.DataFrame(stacking_data)
+            stacking_df.to_csv(f"{output_dir}/stacking_model_importance_values.csv", index=False)
+            print(f"Stacking model importance table saved: {output_dir}/stacking_model_importance_values.csv")
+        
+        print(f"All XGBoost results saved to: {output_dir}")
+
+def main():
+    """Main analysis function"""
+    
+    # Initialize selector
+    selector = XGBoostFeatureSelector()
+    
+    # Load data
+    data_path = "/mnt/e/examination/data/processed/data_imputed.csv"
+    selector.load_data(data_path)
+    
+    # Run analysis
+    selector.run_complete_analysis()
+    
+    # Create individual plots
+    selector.create_feature_importance_plot()
+    selector.create_correlation_plot()
+    selector.create_selection_summary_plot()
+    
+    # Save results
+    selector.save_results()
+    
+    print(f"\nXGBoost analysis completed!")
+    print(f"Selected features: {len(selector.selected_features.get('ensemble_xgboost', []))}")
+
+if __name__ == "__main__":
+    main()

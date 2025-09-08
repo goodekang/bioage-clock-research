@@ -1,0 +1,40 @@
+# KDM模型配置
+
+model_name: "Klemera-Doubal Method"
+model_type: "classical_regression"
+
+# 特征选择参数
+feature_selection:
+  correlation_threshold: 0.1      # 相关系数阈值 |r| > 0.1
+  significance_level: 0.05        # 显著性水平 p < 0.05
+  vif_threshold: 2.0             # 方差膨胀因子 VIF < 2
+  missing_rate_threshold: 0.15    # 缺失率阈值 < 15%
+
+# KDM核心假设
+assumptions:
+  - "个体间衰老速度差异性"
+  - "CA与BA线性关系"
+  - "衰老生物标志物定义"
+  - "生物标志物随机效应"
+
+# 生物标志物类别
+biomarkers:
+  blood_markers: 16              # 血液指标数量
+  physical_measurements: 9       # 身体测量指标数量
+  total: 25                     # 总指标数量
+
+# 模型验证
+validation:
+  internal:
+    method: "k_fold_cv"
+    k_folds: 5
+  external:
+    dataset: "CHNS"
+    
+# 评估指标
+metrics:
+  - "R_squared"
+  - "correlation_r" 
+  - "MAE"
+  - "RMSE"
+  - "MedAE"

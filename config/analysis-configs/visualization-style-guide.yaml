@@ -1,0 +1,264 @@
+# =============================================================================
+# 生物年龄时钟项目 - 数据可视化标准规范
+# Data Visualization Style Guide for Biological Age Clock Project
+# =============================================================================
+
+project_name: "Biological Age Clock Visualization Standards"
+version: "1.0"
+last_updated: "2025-01-15"
+
+# =============================================================================
+# 1. 期刊级别可视化标准 (Journal-Quality Visualization Standards)
+# =============================================================================
+
+journal_standards:
+  target_journals: ["Nature", "Science", "Cell", "Nature Medicine", "Nature Aging"]
+  figure_quality: "publication-ready"
+  resolution_dpi: 300
+  file_formats: ["PNG", "PDF", "SVG"]
+
+# =============================================================================
+# 2. 图表布局与坐标轴规范 (Chart Layout and Axis Standards)
+# =============================================================================
+
+axis_formatting:
+  # 坐标轴标题格式
+  axis_titles:
+    font_weight: "bold"                    # 坐标轴标题加粗
+    font_size: 14                          # 标题字体大小
+    font_family: "Arial"                   # 字体类型
+    padding: 12                           # 标题与轴的距离
+    
+  # 坐标轴刻度标签
+  axis_labels:
+    font_size: 12                         # 刻度标签字体大小
+    font_weight: "normal"                 # 刻度标签字体粗细
+    rotation_angle: 0                     # 标签旋转角度（可按需调整）
+    
+  # 坐标轴线条
+  axis_lines:
+    line_width: 1.5                       # 轴线粗细
+    color: "#2C2C2C"                      # 轴线颜色（深灰色）
+    
+# =============================================================================
+# 3. 背景与网格规范 (Background and Grid Standards)
+# =============================================================================
+
+background_settings:
+  # 图表背景
+  plot_background: "#FFFFFF"              # 纯白色背景
+  figure_background: "#FFFFFF"            # 图形背景纯白色
+  
+  # 网格设置
+  grid:
+    major_grid:
+      show: true                          # 显示主网格
+      color: "#E0E0E0"                    # 浅灰色网格
+      line_width: 0.5                     # 细网格线
+      alpha: 0.7                          # 透明度
+    minor_grid:
+      show: false                         # 不显示次网格
+    
+  # 边框设置
+  spines:
+    top: false                           # 不显示顶部边框
+    right: false                         # 不显示右侧边框
+    bottom: true                         # 显示底部边框
+    left: true                           # 显示左侧边框
+
+# =============================================================================
+# 4. 顶级期刊配色方案 (Premium Journal Color Schemes)
+# =============================================================================
+
+color_palettes:
+  # Nature系列经典配色
+  nature_classic:
+    primary: ["#E64B35", "#4DBBD5", "#00A087", "#3C5488", "#F39B7F"]
+    secondary: ["#8491B4", "#91D1C2", "#DC0000", "#7E6148", "#B09C85"]
+    
+  # Science系列配色
+  science_premium:
+    primary: ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd"]
+    secondary: ["#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"]
+    
+  # Cell系列现代配色
+  cell_modern:
+    primary: ["#2E86AB", "#A23B72", "#F18F01", "#C73E1D", "#592E83"]
+    secondary: ["#F79489", "#F1D302", "#378B2E", "#8B4A9C", "#FF6B35"]
+    
+  # 生物医学专业配色
+  biomedical_professional:
+    primary: ["#CC79A7", "#56B4E9", "#009E73", "#F0E442", "#0072B2"]
+    secondary: ["#D55E00", "#999999", "#E69F00", "#8B0000", "#228B22"]
+
+# =============================================================================
+# 5. 数据点与标记规范 (Data Points and Markers Standards)
+# =============================================================================
+
+data_points:
+  # 散点图数据点
+  scatter_points:
+    size: 6                              # 数据点大小
+    alpha: 0.7                           # 透明度
+    edge_width: 0.5                      # 边框宽度
+    edge_color: "#2C2C2C"                # 边框颜色
+    
+  # 折线图数据点
+  line_markers:
+    size: 8                              # 标记点大小
+    show_markers: true                   # 显示数据点标记
+    marker_style: "o"                    # 圆形标记
+    line_width: 2.5                      # 线条粗细
+    
+  # 柱状图数据标签
+  bar_labels:
+    show_values: true                    # 显示数值标签
+    font_size: 10                        # 标签字体大小
+    font_weight: "bold"                  # 标签字体加粗
+    vertical_offset: 0.02                # 标签垂直偏移
+    horizontal_align: "center"           # 水平对齐方式
+
+# =============================================================================
+# 6. 图表信息密度优化 (Information Density Optimization)
+# =============================================================================
+
+information_display:
+  # 标题和副标题
+  titles:
+    main_title:
+      font_size: 16                      # 主标题字体大小
+      font_weight: "bold"                # 主标题加粗
+      padding: 15                        # 标题上方间距
+    subtitle:
+      font_size: 12                      # 副标题字体大小
+      font_weight: "normal"              # 副标题字体粗细
+      color: "#666666"                   # 副标题颜色（灰色）
+      
+  # 图例设置
+  legend:
+    font_size: 11                        # 图例字体大小
+    font_weight: "normal"                # 图例字体粗细
+    position: "best"                     # 自动选择最佳位置
+    frameon: false                       # 不显示图例边框
+    
+  # 注释和说明
+  annotations:
+    show_statistics: true                # 显示统计信息
+    show_sample_size: true               # 显示样本量
+    show_pvalues: true                   # 显示p值
+    show_confidence_intervals: true      # 显示置信区间
+    font_size: 9                         # 注释字体大小
+
+# =============================================================================
+# 7. 图表类型特殊规范 (Chart Type-Specific Standards)
+# =============================================================================
+
+chart_specifications:
+  # 柱状图规范
+  bar_charts:
+    bar_width: 0.8                       # 柱子宽度
+    spacing: 0.2                         # 柱子间距
+    show_error_bars: true                # 显示误差线
+    error_bar_width: 0.5                 # 误差线帽宽度
+    
+  # 散点图规范
+  scatter_plots:
+    show_regression_line: true           # 显示回归线
+    show_correlation_coeff: true         # 显示相关系数
+    show_confidence_band: true           # 显示置信带
+    confidence_alpha: 0.3                # 置信带透明度
+    
+  # 热图规范
+  heatmaps:
+    colormap: "RdBu_r"                   # 红蓝色图谱
+    show_values: true                    # 显示数值
+    value_format: ".2f"                  # 数值格式
+    colorbar_shrink: 0.8                 # 颜色条缩放
+    
+  # 箱线图规范
+  box_plots:
+    show_outliers: true                  # 显示异常值
+    show_means: true                     # 显示均值点
+    whisker_range: 1.5                   # 须的范围（IQR的倍数）
+    patch_alpha: 0.7                     # 箱体透明度
+
+# =============================================================================
+# 8. 统计显著性标记 (Statistical Significance Notation)
+# =============================================================================
+
+significance_marking:
+  # 显著性符号
+  symbols:
+    p_001: "***"                         # p < 0.001
+    p_01: "**"                          # p < 0.01
+    p_05: "*"                           # p < 0.05
+    ns: "ns"                            # 不显著
+    
+  # 显著性线条
+  significance_lines:
+    line_width: 1.0                      # 显著性线粗细
+    color: "#2C2C2C"                     # 线条颜色
+    text_offset: 0.05                    # 文字偏移
+    
+# =============================================================================
+# 9. 导出设置 (Export Settings)
+# =============================================================================
+
+export_settings:
+  # 高质量导出
+  high_quality:
+    dpi: 300                             # 分辨率
+    format: "PNG"                        # 默认格式
+    bbox_inches: "tight"                 # 紧凑边界
+    transparent: false                   # 不透明背景
+    
+  # 矢量图导出
+  vector_export:
+    format: "PDF"                        # 矢量格式
+    backend: "pdf"                       # PDF后端
+    
+  # 文件命名规范
+  naming_convention:
+    prefix: "bioage"                     # 文件前缀
+    include_timestamp: false             # 不包含时间戳
+    include_version: true                # 包含版本号
+
+# =============================================================================
+# 10. 特殊图表元素 (Special Chart Elements)
+# =============================================================================
+
+special_elements:
+  # 阈值线
+  threshold_lines:
+    line_style: "dashed"                 # 虚线样式
+    line_width: 1.5                      # 线条粗细
+    color: "#FF0000"                     # 红色阈值线
+    alpha: 0.7                           # 透明度
+    
+  # 参考区域
+  reference_areas:
+    alpha: 0.2                           # 区域透明度
+    color: "#CCCCCC"                     # 灰色参考区域
+    
+  # 多面板图
+  subplot_settings:
+    spacing_horizontal: 0.3              # 水平间距
+    spacing_vertical: 0.4                # 垂直间距
+    title_spacing: 0.95                  # 标题间距
+
+# =============================================================================
+# 使用说明 (Usage Instructions)
+# =============================================================================
+
+usage_notes: |
+  本配置文件提供了生物年龄时钟项目的完整可视化标准规范，旨在确保所有图表
+  达到顶级期刊发表质量。所有R和Python脚本在生成图表时应遵循此规范。
+  
+  主要特点：
+  1. 期刊级别的专业配色方案
+  2. 优化的信息密度和可读性
+  3. 标准化的坐标轴和标签格式
+  4. 高质量的导出设置
+  5. 统计显著性的规范标记
+  
+  建议在每个可视化脚本开头引用此配置文件，确保样式一致性。
